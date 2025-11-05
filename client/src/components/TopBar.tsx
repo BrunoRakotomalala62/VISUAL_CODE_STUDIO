@@ -1,4 +1,4 @@
-import { Code2, Play, Settings, ChevronDown } from "lucide-react";
+import { Code2, Play, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { useQuery } from "@tanstack/react-query";
 import ThemeToggle from "./ThemeToggle";
 
 type TopBarProps = {
@@ -18,6 +19,12 @@ type TopBarProps = {
   onSettings: () => void;
 };
 
+type GroqModel = {
+  id: string;
+  name: string;
+  provider: string;
+};
+
 export default function TopBar({
   projectName,
   aiModel,
@@ -25,6 +32,13 @@ export default function TopBar({
   onRun,
   onSettings,
 }: TopBarProps) {
+  const { data: modelsData } = useQuery<{ models: GroqModel[] }>({
+    queryKey: ["/api/groq/models"],
+  });
+
+  const models = modelsData?.models || [];
+  const selectedModel = models.find(m => m.id === aiModel);
+
   return (
     <div className="h-12 bg-card border-b border-card-border flex items-center justify-between px-4 gap-4 sticky top-0 z-50">
       <div className="flex items-center gap-4">
@@ -41,14 +55,24 @@ export default function TopBar({
           <span className="text-xs text-muted-foreground">Modèle IA:</span>
           <Select value={aiModel} onValueChange={onAiModelChange}>
             <SelectTrigger
-              className="w-40 h-8"
+              className="w-56 h-8"
               data-testid="select-ai-model"
             >
-              <SelectValue />
+              <SelectValue>
+                {selectedModel ? selectedModel.name : "Sélectionner un modèle"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="groq-llama">Groq / Llama</SelectItem>
-              <SelectItem value="gemini">Gemini</SelectItem>
+              {models.map((model) => (
+                <SelectItem key={model.id} value={model.id}>
+                  <div className="flex items-center gap-2">
+                    <span>{model.name}</span>
+                    <Badge variant="outline" className="h-4 text-xs">
+                      {model.provider}
+                    </Badge>
+                  </div>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Badge variant="secondary" className="h-6 text-xs">
@@ -65,7 +89,7 @@ export default function TopBar({
           data-testid="button-run"
         >
           <Play className="h-3 w-3 mr-1" />
-          Exécuter
+          Analyser
         </Button>
 
         <Button

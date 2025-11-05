@@ -1,9 +1,12 @@
-import { useState } from "react";
-import { X, Sparkles, CheckCircle2, AlertTriangle, Send } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { X, Sparkles, CheckCircle2, AlertTriangle, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Message } from "@shared/schema";
 
 type AIError = {
   line: number;
@@ -35,6 +38,39 @@ export default function AIAssistantPanel({
   onApplyFix,
 }: AIAssistantPanelProps) {
   const [chatInput, setChatInput] = useState("");
+  const [sessionId] = useState(() => `session-${Date.now()}`);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const { data: messagesData } = useQuery<{ messages: Message[] }>({
+    queryKey: ["/api/conversations", sessionId, "messages"],
+    enabled: isOpen,
+  });
+
+  const chatMutation = useMutation({
+    mutationFn: async (message: string) => {
+      const res = await apiRequest("POST", `/api/chat`, {
+        message,
+        sessionId,
+        model: aiModel,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations", sessionId, "messages"] });
+      setChatInput("");
+    },
+  });
+
+  const handleSendMessage = () => {
+    if (!chatInput.trim() || chatMutation.isPending) return;
+    chatMutation.mutate(chatInput);
+  };
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messagesData?.messages]);
 
   if (!isOpen) return null;
 
@@ -45,7 +81,7 @@ export default function AIAssistantPanel({
           <Sparkles className="h-4 w-4 text-primary" />
           <span className="font-medium text-sm">Assistant IA</span>
           <Badge variant="secondary" className="h-5 text-xs">
-            {aiModel === "groq-llama" ? "Groq/Llama" : "Gemini"}
+            Groq
           </Badge>
         </div>
         <Button
@@ -59,7 +95,7 @@ export default function AIAssistantPanel({
         </Button>
       </div>
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1" ref={scrollRef}>
         <div className="p-4 space-y-4">
           {errors.length > 0 && (
             <div>
@@ -122,10 +158,38 @@ export default function AIAssistantPanel({
             </div>
           )}
 
-          {errors.length === 0 && suggestions.length === 0 && (
+          {messagesData?.messages && messagesData.messages.length > 0 && (
+            <div>
+              <h3 className="text-sm font-medium mb-2 flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-primary" />
+                Conversation
+              </h3>
+              <div className="space-y-3">
+                {messagesData.messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`p-3 rounded-md ${
+                      msg.role === "user"
+                        ? "bg-primary/10 ml-4"
+                        : "bg-card border border-card-border mr-4"
+                    }`}
+                    data-testid={`message-${msg.id}`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <Badge variant="secondary" className="h-5 text-xs">
+                        {msg.role === "user" ? "Vous" : "IA"}
+                      </Badge>
+                    </div>
+                    <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {errors.length === 0 && suggestions.length === 0 && (!messagesData?.messages || messagesData.messages.length === 0) && (
             <div className="text-center py-8 text-muted-foreground text-sm">
-              Aucune analyse disponible. Exécutez votre code pour détecter les
-              erreurs.
+              Posez une question à l'IA ou exécutez votre code pour détecter les erreurs.
             </div>
           )}
         </div>
@@ -137,18 +201,27 @@ export default function AIAssistantPanel({
             placeholder="Posez une question à l'IA..."
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+              }
+            }}
             className="resize-none h-20"
             data-testid="input-ai-chat"
+            disabled={chatMutation.isPending}
           />
           <Button
             size="icon"
-            onClick={() => {
-              console.log("Send message:", chatInput);
-              setChatInput("");
-            }}
+            onClick={handleSendMessage}
+            disabled={chatMutation.isPending || !chatInput.trim()}
             data-testid="button-send-ai-message"
           >
-            <Send className="h-4 w-4" />
+            {chatMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
           </Button>
         </div>
       </div>

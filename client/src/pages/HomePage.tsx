@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import TopBar from "@/components/TopBar";
 import FileExplorer from "@/components/FileExplorer";
 import CodeEditor from "@/components/CodeEditor";
@@ -91,30 +94,21 @@ greet("Monde");`,
   },
 ];
 
-const mockAIErrors = [
-  {
-    line: 3,
-    message: "La variable 'name' pourrait être 'undefined'",
-    severity: "warning" as const,
-  },
-];
+type AIError = {
+  line: number;
+  message: string;
+  severity: "error" | "warning";
+};
 
-const mockAISuggestions = [
-  {
-    title: "Ajouter une vérification de type",
-    description: "Vérifiez que 'name' n'est pas undefined avant de l'utiliser",
-    code: `function greet(name) {
-  if (!name) {
-    console.log("Nom invalide");
-    return;
-  }
-  console.log("Bonjour, " + name + "!");
-}`,
-  },
-];
+type AISuggestion = {
+  title: string;
+  description: string;
+  code?: string;
+};
 
 export default function HomePage() {
-  const [aiModel, setAiModel] = useState("groq-llama");
+  const { toast } = useToast();
+  const [aiModel, setAiModel] = useState("llama-3.3-70b-versatile");
   const [selectedFile, setSelectedFile] = useState<string | null>("/src/index.js");
   const [files, setFiles] = useState<FileNode[]>(initialFiles);
   const [consoleMessages, setConsoleMessages] = useState<ConsoleMessage[]>([
@@ -126,6 +120,8 @@ export default function HomePage() {
   ]);
   const [isAIPanelOpen, setIsAIPanelOpen] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [aiErrors, setAiErrors] = useState<AIError[]>([]);
+  const [aiSuggestions, setAiSuggestions] = useState<AISuggestion[]>([]);
 
   const findFile = (path: string, nodes: FileNode[]): FileNode | null => {
     for (const node of nodes) {
@@ -155,21 +151,54 @@ export default function HomePage() {
 
   const currentFile = selectedFile ? findFile(selectedFile, files) : null;
 
+  const analyzeCodeMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentFile || !currentFile.content) {
+        throw new Error("Aucun fichier sélectionné");
+      }
+      const res = await apiRequest("POST", `/api/analyze-code`, {
+        code: currentFile.content,
+        language: currentFile.language || "javascript",
+        model: aiModel,
+      });
+      return res.json();
+    },
+    onSuccess: (data: { errors: AIError[], suggestions: AISuggestion[] }) => {
+      setAiErrors(data.errors || []);
+      setAiSuggestions(data.suggestions || []);
+      setIsAIPanelOpen(true);
+      setConsoleMessages([
+        ...consoleMessages,
+        {
+          type: "info",
+          text: `Analyse terminée: ${data.errors?.length || 0} erreur(s), ${data.suggestions?.length || 0} suggestion(s)`,
+          timestamp: new Date(),
+        },
+      ]);
+      toast({
+        title: "Analyse terminée",
+        description: `${data.errors?.length || 0} erreur(s) détectée(s), ${data.suggestions?.length || 0} suggestion(s)`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Erreur d'analyse",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleRun = () => {
     setConsoleMessages([
       ...consoleMessages,
       {
         type: "log",
-        text: "Exécution du code...",
-        timestamp: new Date(),
-      },
-      {
-        type: "info",
-        text: "Code exécuté avec succès!",
+        text: "Analyse du code en cours...",
         timestamp: new Date(),
       },
     ]);
-    setIsAIPanelOpen(true);
+    analyzeCodeMutation.mutate();
   };
 
   return (
@@ -232,12 +261,15 @@ export default function HomePage() {
           isOpen={isAIPanelOpen}
           onClose={() => setIsAIPanelOpen(false)}
           aiModel={aiModel}
-          errors={mockAIErrors}
-          suggestions={mockAISuggestions}
+          errors={aiErrors}
+          suggestions={aiSuggestions}
           onApplyFix={(suggestion) => {
-            console.log("Apply fix:", suggestion);
             if (currentFile && suggestion.code) {
               updateFileContent(currentFile.path, suggestion.code);
+              toast({
+                title: "Correction appliquée",
+                description: "Le code a été mis à jour",
+              });
             }
           }}
         />
