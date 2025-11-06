@@ -151,7 +151,7 @@ ${code}
         messages: [
           {
             role: "system",
-            content: "Tu es un expert en analyse de code qui détecte les erreurs et suggère des améliorations. Réponds toujours en JSON valide."
+            content: "Tu es un expert en analyse de code qui détecte les erreurs et suggère des améliorations. Tu DOIS répondre UNIQUEMENT avec un objet JSON valide, sans aucun texte avant ou après. Commence directement par { et termine par }."
           },
           {
             role: "user",
@@ -159,21 +159,47 @@ ${code}
           },
         ],
         model: model,
-        temperature: 0.3,
-        max_tokens: 2048,
+        temperature: 0.2,
+        max_tokens: 3000,
+        response_format: { type: "json_object" },
       });
 
       const response = completion.choices[0]?.message?.content || "{}";
       
       let analysis;
       try {
-        analysis = JSON.parse(response);
+        const cleanedResponse = response.trim();
+        analysis = JSON.parse(cleanedResponse);
+        
+        if (!analysis.suggestions || analysis.suggestions.length === 0) {
+          analysis.suggestions = [{
+            title: "Code analysé",
+            description: "Aucun problème détecté. Votre code semble correct.",
+            code: code,
+          }];
+        } else {
+          analysis.suggestions = analysis.suggestions.map((suggestion: any) => {
+            if (!suggestion.code || suggestion.code.trim().length === 0) {
+              return {
+                ...suggestion,
+                code: code,
+              };
+            }
+            return suggestion;
+          });
+        }
+        
+        if (!analysis.errors) {
+          analysis.errors = [];
+        }
       } catch (e) {
+        console.error("JSON parse error:", e, "Response:", response);
         analysis = {
           errors: [],
           suggestions: [{
             title: "Analyse complétée",
-            description: response,
+            description: "L'analyse a été effectuée mais le format de réponse n'était pas optimal. Veuillez réessayer.",
+            code: code,
           }],
         };
       }
