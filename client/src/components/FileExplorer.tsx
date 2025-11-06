@@ -5,16 +5,15 @@ import {
   FileCode,
   Folder,
   FolderOpen,
-  Plus,
-  MoreVertical,
+  FilePlus,
+  FolderPlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 type FileNode = {
   name: string;
@@ -115,35 +114,38 @@ export default function FileExplorer({
           FICHIERS
         </span>
         <div className="flex items-center gap-1">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-6 w-6"
-            onClick={onNewFile}
-            data-testid="button-new-file"
-          >
-            <Plus className="h-3 w-3" />
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-6 w-6"
-                data-testid="button-file-menu"
+                className="h-7 w-7"
+                onClick={onNewFile}
+                data-testid="button-new-file"
               >
-                <MoreVertical className="h-3 w-3" />
+                <FilePlus className="h-4 w-4" />
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onClick={onNewFile}>
-                Nouveau fichier
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onNewFolder}>
-                Nouveau dossier
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Nouveau fichier</p>
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
+                onClick={onNewFolder}
+                data-testid="button-new-folder"
+              >
+                <FolderPlus className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Nouveau dossier</p>
+            </TooltipContent>
+          </Tooltip>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-1">
