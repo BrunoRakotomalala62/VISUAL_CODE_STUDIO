@@ -135,6 +135,7 @@ export default function HomePage() {
   const [isNewFileDialogOpen, setIsNewFileDialogOpen] = useState(false);
   const [newItemType, setNewItemType] = useState<"file" | "folder">("file");
   const [newItemName, setNewItemName] = useState("");
+  const [previewHTML, setPreviewHTML] = useState("");
 
   const findFile = (path: string, nodes: FileNode[]): FileNode | null => {
     for (const node of nodes) {
@@ -202,16 +203,96 @@ export default function HomePage() {
     },
   });
 
-  const handleRun = () => {
+  const handleAnalyze = () => {
     setConsoleMessages([
       ...consoleMessages,
       {
         type: "log",
-        text: "Analyse du code en cours...",
+        text: "Analyse IA du code en cours...",
         timestamp: new Date(),
       },
     ]);
     analyzeCodeMutation.mutate();
+  };
+
+  const getAllFiles = (nodes: FileNode[]): FileNode[] => {
+    let allFiles: FileNode[] = [];
+    for (const node of nodes) {
+      if (node.type === "file") {
+        allFiles.push(node);
+      }
+      if (node.children) {
+        allFiles = allFiles.concat(getAllFiles(node.children));
+      }
+    }
+    return allFiles;
+  };
+
+  const handleRun = () => {
+    const allFiles = getAllFiles(files);
+    
+    const htmlFile = allFiles.find(f => f.language === "html");
+    const cssFile = allFiles.find(f => f.language === "css");
+    const jsFiles = allFiles.filter(f => f.language === "javascript");
+
+    if (!htmlFile && jsFiles.length === 0) {
+      toast({
+        title: "Aucun fichier à exécuter",
+        description: "Créez un fichier HTML ou JavaScript pour voir un aperçu",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    let html = "";
+
+    if (htmlFile) {
+      html = htmlFile.content || "";
+      
+      if (cssFile && cssFile.content) {
+        const styleTag = `<style>${cssFile.content}</style>`;
+        if (html.includes("</head>")) {
+          html = html.replace("</head>", `${styleTag}</head>`);
+        } else {
+          html = `${styleTag}${html}`;
+        }
+      }
+
+      jsFiles.forEach(jsFile => {
+        if (jsFile.content) {
+          const scriptTag = `<script>${jsFile.content}</script>`;
+          if (html.includes("</body>")) {
+            html = html.replace("</body>", `${scriptTag}</body>`);
+          } else {
+            html = `${html}${scriptTag}`;
+          }
+        }
+      });
+    } else {
+      html = `
+        <div style="font-family: system-ui; padding: 20px;">
+          <h2>Exécution JavaScript</h2>
+          <div id="output"></div>
+        </div>
+      `;
+      
+      jsFiles.forEach(jsFile => {
+        if (jsFile.content) {
+          html += `<script>${jsFile.content}</script>`;
+        }
+      });
+    }
+
+    setPreviewHTML(html);
+    setShowPreview(true);
+    setConsoleMessages([
+      ...consoleMessages,
+      {
+        type: "log",
+        text: "Exécution du projet...",
+        timestamp: new Date(),
+      },
+    ]);
   };
 
   const handleOpenNewItemDialog = (type: "file" | "folder") => {
@@ -300,6 +381,7 @@ export default function HomePage() {
         aiModel={aiModel}
         onAiModelChange={setAiModel}
         onRun={handleRun}
+        onAnalyze={handleAnalyze}
         onSettings={() => console.log("Settings")}
       />
 
@@ -332,10 +414,20 @@ export default function HomePage() {
             </div>
 
             {showPreview && (
-              <div className="w-1/3 min-w-0 border-l border-border">
+              <div className="w-1/2 min-w-0 border-l border-border">
                 <PreviewPanel
-                  url="about:blank"
-                  onRefresh={() => console.log("Refresh")}
+                  htmlContent={previewHTML}
+                  onRefresh={handleRun}
+                  onConsoleLog={(message, type) => {
+                    setConsoleMessages(prev => [
+                      ...prev,
+                      {
+                        type,
+                        text: message,
+                        timestamp: new Date(),
+                      },
+                    ]);
+                  }}
                 />
               </div>
             )}
@@ -397,14 +489,6 @@ export default function HomePage() {
         </Button>
       )}
 
-      <Button
-        variant={showPreview ? "secondary" : "outline"}
-        className="fixed bottom-6 right-32 h-12 gap-2 shadow-lg"
-        onClick={() => setShowPreview(!showPreview)}
-        data-testid="button-toggle-preview"
-      >
-        {showPreview ? "Masquer" : "Afficher"} Aperçu
-      </Button>
 
       <Dialog open={isNewFileDialogOpen} onOpenChange={setIsNewFileDialogOpen}>
         <DialogContent data-testid="dialog-new-item">

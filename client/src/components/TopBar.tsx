@@ -1,4 +1,4 @@
-import { Code2, Play, Settings } from "lucide-react";
+import { Code2, Play, Sparkles, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -16,6 +16,7 @@ type TopBarProps = {
   aiModel: string;
   onAiModelChange: (model: string) => void;
   onRun: () => void;
+  onAnalyze: () => void;
   onSettings: () => void;
 };
 
@@ -30,6 +31,7 @@ export default function TopBar({
   aiModel,
   onAiModelChange,
   onRun,
+  onAnalyze,
   onSettings,
 }: TopBarProps) {
   const { data: modelsData } = useQuery<{ models: GroqModel[] }>({
@@ -89,7 +91,17 @@ export default function TopBar({
           data-testid="button-run"
         >
           <Play className="h-3 w-3 mr-1" />
-          Analyser
+          Exécuter
+        </Button>
+
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={onAnalyze}
+          data-testid="button-analyze"
+        >
+          <Sparkles className="h-3 w-3 mr-1" />
+          Analyser IA
         </Button>
 
         <Button
