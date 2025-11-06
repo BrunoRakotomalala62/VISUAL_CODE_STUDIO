@@ -4,6 +4,16 @@ import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import TopBar from "@/components/TopBar";
 import FileExplorer from "@/components/FileExplorer";
 import CodeEditor from "@/components/CodeEditor";
@@ -122,6 +132,9 @@ export default function HomePage() {
   const [showPreview, setShowPreview] = useState(false);
   const [aiErrors, setAiErrors] = useState<AIError[]>([]);
   const [aiSuggestions, setAiSuggestions] = useState<AISuggestion[]>([]);
+  const [isNewFileDialogOpen, setIsNewFileDialogOpen] = useState(false);
+  const [newItemType, setNewItemType] = useState<"file" | "folder">("file");
+  const [newItemName, setNewItemName] = useState("");
 
   const findFile = (path: string, nodes: FileNode[]): FileNode | null => {
     for (const node of nodes) {
@@ -201,6 +214,85 @@ export default function HomePage() {
     analyzeCodeMutation.mutate();
   };
 
+  const handleOpenNewItemDialog = (type: "file" | "folder") => {
+    setNewItemType(type);
+    setNewItemName("");
+    setIsNewFileDialogOpen(true);
+  };
+
+  const handleCreateNewItem = () => {
+    if (!newItemName.trim()) {
+      toast({
+        title: "Erreur",
+        description: "Veuillez entrer un nom",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const parentPath = selectedFile
+      ? selectedFile.substring(0, selectedFile.lastIndexOf("/")) || "/"
+      : "/src";
+
+    const newPath = `${parentPath}/${newItemName}`;
+
+    const newNode: FileNode = {
+      name: newItemName,
+      type: newItemType,
+      path: newPath,
+      ...(newItemType === "file" && {
+        content: "",
+        language: newItemName.endsWith(".js")
+          ? "javascript"
+          : newItemName.endsWith(".css")
+          ? "css"
+          : newItemName.endsWith(".html")
+          ? "html"
+          : newItemName.endsWith(".json")
+          ? "json"
+          : "plaintext",
+      }),
+      ...(newItemType === "folder" && { children: [] }),
+    };
+
+    const addNodeToTree = (nodes: FileNode[], targetPath: string): FileNode[] => {
+      return nodes.map((node) => {
+        if (node.path === targetPath && node.type === "folder") {
+          return {
+            ...node,
+            children: [...(node.children || []), newNode],
+          };
+        }
+        if (node.children) {
+          return {
+            ...node,
+            children: addNodeToTree(node.children, targetPath),
+          };
+        }
+        return node;
+      });
+    };
+
+    let updatedFiles = files;
+    if (parentPath === "/" || parentPath === "") {
+      updatedFiles = [...files, newNode];
+    } else {
+      updatedFiles = addNodeToTree(files, parentPath);
+    }
+
+    setFiles(updatedFiles);
+    setIsNewFileDialogOpen(false);
+    
+    if (newItemType === "file") {
+      setSelectedFile(newPath);
+    }
+
+    toast({
+      title: `${newItemType === "file" ? "Fichier" : "Dossier"} créé`,
+      description: `${newItemName} a été créé avec succès`,
+    });
+  };
+
   return (
     <div className="h-screen flex flex-col">
       <TopBar
@@ -217,8 +309,8 @@ export default function HomePage() {
             files={files}
             selectedFile={selectedFile}
             onFileSelect={setSelectedFile}
-            onNewFile={() => console.log("New file")}
-            onNewFolder={() => console.log("New folder")}
+            onNewFile={() => handleOpenNewItemDialog("file")}
+            onNewFolder={() => handleOpenNewItemDialog("folder")}
           />
         </div>
 
@@ -313,6 +405,51 @@ export default function HomePage() {
       >
         {showPreview ? "Masquer" : "Afficher"} Aperçu
       </Button>
+
+      <Dialog open={isNewFileDialogOpen} onOpenChange={setIsNewFileDialogOpen}>
+        <DialogContent data-testid="dialog-new-item">
+          <DialogHeader>
+            <DialogTitle>
+              {newItemType === "file" ? "Nouveau fichier" : "Nouveau dossier"}
+            </DialogTitle>
+            <DialogDescription>
+              Entrez le nom du {newItemType === "file" ? "fichier" : "dossier"} à créer
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="name">Nom</Label>
+              <Input
+                id="name"
+                placeholder={
+                  newItemType === "file" ? "exemple.js" : "mon-dossier"
+                }
+                value={newItemName}
+                onChange={(e) => setNewItemName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleCreateNewItem();
+                  }
+                }}
+                autoFocus
+                data-testid="input-new-item-name"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsNewFileDialogOpen(false)}
+              data-testid="button-cancel-new-item"
+            >
+              Annuler
+            </Button>
+            <Button onClick={handleCreateNewItem} data-testid="button-create-new-item">
+              Créer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
