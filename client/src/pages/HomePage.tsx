@@ -249,7 +249,7 @@ export default function HomePage() {
             )}
           </div>
 
-          <div className="h-48 border-t border-border">
+          <div className="h-32 border-t border-border">
             <ConsolePanel
               messages={consoleMessages}
               onClear={() => setConsoleMessages([])}
