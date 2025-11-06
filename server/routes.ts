@@ -120,7 +120,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 1. Le numéro de ligne (si applicable)
 2. Le type de problème (error, warning)
 3. Une description claire du problème
-4. Une suggestion de correction avec le code corrigé
+4. Une suggestion de correction avec le code corrigé COMPLET
+
+IMPORTANT: Pour chaque suggestion, tu DOIS toujours inclure le champ "code" avec le code source COMPLET corrigé (pas seulement l'extrait modifié, mais tout le code du fichier avec les corrections appliquées). C'est obligatoire pour permettre l'application automatique des corrections.
 
 Réponds au format JSON suivant:
 {
@@ -135,7 +137,7 @@ Réponds au format JSON suivant:
     {
       "title": "titre de la suggestion",
       "description": "description détaillée",
-      "code": "code corrigé (optionnel)"
+      "code": "CODE COMPLET CORRIGÉ (obligatoire - inclure tout le code source avec les corrections)"
     }
   ]
 }

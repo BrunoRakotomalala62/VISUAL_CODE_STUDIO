@@ -264,13 +264,29 @@ export default function HomePage() {
           errors={aiErrors}
           suggestions={aiSuggestions}
           onApplyFix={(suggestion) => {
-            if (currentFile && suggestion.code) {
-              updateFileContent(currentFile.path, suggestion.code);
+            if (!currentFile) {
               toast({
-                title: "Correction appliquée",
-                description: "Le code a été mis à jour",
+                title: "Erreur",
+                description: "Aucun fichier sélectionné",
+                variant: "destructive",
               });
+              return;
             }
+            
+            if (!suggestion.code) {
+              toast({
+                title: "Code non disponible",
+                description: "Cette suggestion ne contient pas de code à appliquer. Essayez de relancer l'analyse.",
+                variant: "destructive",
+              });
+              return;
+            }
+            
+            updateFileContent(currentFile.path, suggestion.code);
+            toast({
+              title: "Correction appliquée",
+              description: "Le code a été mis à jour avec succès",
+            });
           }}
         />
       </div>
