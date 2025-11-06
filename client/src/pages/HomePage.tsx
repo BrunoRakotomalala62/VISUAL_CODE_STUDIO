@@ -263,6 +263,9 @@ export default function HomePage() {
           aiModel={aiModel}
           errors={aiErrors}
           suggestions={aiSuggestions}
+          currentFileName={currentFile?.name}
+          currentFileContent={currentFile?.content}
+          currentFileLanguage={currentFile?.language}
           onApplyFix={(suggestion) => {
             if (!currentFile) {
               toast({

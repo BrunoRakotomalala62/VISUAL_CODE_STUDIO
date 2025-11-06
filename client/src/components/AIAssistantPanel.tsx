@@ -27,6 +27,9 @@ type AIAssistantPanelProps = {
   errors?: AIError[];
   suggestions?: AISuggestion[];
   onApplyFix?: (suggestion: AISuggestion) => void;
+  currentFileName?: string;
+  currentFileContent?: string;
+  currentFileLanguage?: string;
 };
 
 export default function AIAssistantPanel({
@@ -36,6 +39,9 @@ export default function AIAssistantPanel({
   errors = [],
   suggestions = [],
   onApplyFix,
+  currentFileName,
+  currentFileContent,
+  currentFileLanguage,
 }: AIAssistantPanelProps) {
   const [chatInput, setChatInput] = useState("");
   const [sessionId] = useState(() => `session-${Date.now()}`);
@@ -48,8 +54,14 @@ export default function AIAssistantPanel({
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
+      let enhancedMessage = message;
+      
+      if (currentFileName && currentFileContent) {
+        enhancedMessage = `Contexte: Je travaille sur le fichier "${currentFileName}" (${currentFileLanguage || 'texte'}).\n\nContenu actuel du fichier:\n\`\`\`${currentFileLanguage || ''}\n${currentFileContent}\n\`\`\`\n\nMa question: ${message}`;
+      }
+      
       const res = await apiRequest("POST", `/api/chat`, {
-        message,
+        message: enhancedMessage,
         sessionId,
         model: aiModel,
       });
@@ -94,6 +106,16 @@ export default function AIAssistantPanel({
           <X className="h-4 w-4" />
         </Button>
       </div>
+
+      {currentFileName && (
+        <div className="px-4 py-2 bg-primary/10 border-b border-card-border">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="h-5 text-xs">
+              Fichier actuel: {currentFileName}
+            </Badge>
+          </div>
+        </div>
+      )}
 
       <ScrollArea className="flex-1" ref={scrollRef}>
         <div className="p-4 space-y-4">
